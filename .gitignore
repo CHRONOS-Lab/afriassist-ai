@@ -13,3 +13,20 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Signing keys and secrets: never commit them
+*.jks
+*.keystore
+*.p12
+.env
+*.env
+google-services.json
+
+# Local agent notes
+CLAUDE.local.md
+
+# IDE and generated files
+/.idea/
+/.kotlin
+*.apk
+*.aab

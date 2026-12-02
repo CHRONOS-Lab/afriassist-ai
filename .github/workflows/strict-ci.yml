@@ -1,0 +1,111 @@
+name: Strict CI
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strict-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: "25"
+
+jobs:
+  secret-and-hygiene-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Refuse secrets and IDE files tracked by Git
+        run: |
+          forbidden='(^|/)(local\.properties|\.env|[^/]*\.env|[^/]*\.jks|[^/]*\.keystore|[^/]*\.p12|google-services\.json)$|(^|/)\.idea/(workspace\.xml|tasks\.xml|usage\.statistics\.xml|shelf/)'
+          found="$(git ls-files | grep -E "$forbidden" || true)"
+          if [ -n "$found" ]; then
+            echo "::error::Forbidden files are tracked by Git:"
+            echo "$found"
+            exit 1
+          fi
+          echo "No forbidden file is tracked."
+
+  code-quality-and-lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Android lint
+        run: ./gradlew lintDebug
+      - name: Upload lint report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.*
+          retention-days: 7
+
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
+      - name: Require at least one executed test
+        run: |
+          dir=app/build/test-results/testDebugUnitTest
+          total=0
+          for f in "$dir"/*.xml; do
+            [ -e "$f" ] || continue
+            n="$(grep -o '<testsuite [^>]*tests="[0-9]*"' "$f" | grep -o 'tests="[0-9]*"' | grep -o '[0-9]*' | head -1)"
+            total=$((total + ${n:-0}))
+          done
+          echo "Executed tests: $total"
+          if [ "$total" -eq 0 ]; then
+            echo "::error::No unit test was executed."
+            exit 1
+          fi
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          retention-days: 7
+
+  build-verification:
+    needs: [secret-and-hygiene-scan, code-quality-and-lint, unit-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build debug APK
+        run: ./gradlew assembleDebug

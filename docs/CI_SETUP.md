@@ -2,6 +2,8 @@
 
 `.github/workflows/strict-ci.yml` runs on every pull request to `main` or `dev`, and on every push to `dev`. Its jobs are `secret-and-hygiene-scan`, `code-quality-and-lint` (ktlint, detekt, Android lint), `unit-tests` and `build-verification`. It needs no secret and no paid service: GitHub Actions minutes are free on public repositories.
 
+Each Gradle job first runs `scripts/ci-warmup-gradle.sh`, which downloads the Gradle plugins with up to 3 tries, because the Gradle plugin portal sometimes fails for a moment. Only this download is retried: lint, tests and builds run once, so a real error is never hidden.
+
 `.github/workflows/release.yml` delivers the app: a tag `vX.Y.Z` on `main` publishes a signed APK as a GitHub Release. See section 3.
 
 ## 1. Protect `main` and `dev` with a branch ruleset

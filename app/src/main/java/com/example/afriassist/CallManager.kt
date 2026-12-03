@@ -1,35 +1,37 @@
-
 package com.example.afriassist
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 
-class CallManager(context: Context) {
+object CallManager {
 
-    private val appContext = context.applicationContext
+    fun openDialer(
+        context: Context,
+        phoneNumber: String
+    ): String {
 
-    // Open phone dialer with a number
-    fun openDialer(phoneNumber: String) {
+        val number = phoneNumber.trim()
 
-        val intent = Intent(
-            Intent.ACTION_DIAL,
-            Uri.parse("tel:$phoneNumber")
-        )
+        if (number.isEmpty()) {
+            return "Phone number is missing"
+        }
 
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
 
-        appContext.startActivity(intent)
-    }
+            val intent = Intent(Intent.ACTION_DIAL).apply {
+                data = Uri.fromParts("tel", number, null)
+            }
 
-    // Open phone dialer without a number
-    fun openDialer() {
+            context.startActivity(intent)
 
-        val intent = Intent(Intent.ACTION_DIAL)
+            "Opening dialer for $number"
 
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } catch (e: Exception) {
 
-        appContext.startActivity(intent)
+            "Unable to open phone dialer"
+        }
     }
 }
+
 

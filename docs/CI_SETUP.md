@@ -1,6 +1,6 @@
 # CI setup (for the repository admin)
 
-`.github/workflows/strict-ci.yml` runs on every pull request to `main` or `dev`, and on every push to `dev`. Its jobs are `secret-and-hygiene-scan`, `code-quality-and-lint`, `unit-tests` and `build-verification`. It needs no secret and no paid service: GitHub Actions minutes are free on public repositories.
+`.github/workflows/strict-ci.yml` runs on every pull request to `main` or `dev`, and on every push to `dev`. Its jobs are `secret-and-hygiene-scan`, `code-quality-and-lint` (ktlint, detekt, Android lint), `unit-tests` and `build-verification`. It needs no secret and no paid service: GitHub Actions minutes are free on public repositories.
 
 ## 1. Protect `main` and `dev` with a branch ruleset
 
@@ -24,3 +24,15 @@ A check appears in the **Add checks** list only after it has run once. Open a pu
 ## 2. Optional: code owners
 
 `.github/CODEOWNERS` is fully commented out. Put real GitHub usernames in it, uncomment the lines, then turn on **Require review from Code Owners** in the ruleset.
+
+## 3. For developers: check style before pushing
+
+`code-quality-and-lint` rejects badly formatted code (ktlint) and code smells (detekt, rules in `config/detekt/detekt.yml`). When it fails, download the `lint-report` artifact from the run to see each file and line.
+
+To catch this before CI, install the pre-push hook once per clone:
+
+```sh
+sh scripts/install-hooks.sh
+```
+
+Every `git push` then runs `./gradlew ktlintCheck detekt` and stops on an error. `./gradlew ktlintFormat` fixes most style errors by itself. `git push --no-verify` skips the hook once.

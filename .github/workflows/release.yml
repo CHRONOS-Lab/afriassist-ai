@@ -35,6 +35,8 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
       - uses: gradle/actions/setup-gradle@v6
+      - name: Download Gradle plugins (with retry)
+        run: sh scripts/ci-warmup-gradle.sh
       - name: Build unsigned release APK (dry run, nothing is published)
         run: ./gradlew assembleRelease -PversionCode=10203 -PversionName=1.2.3
 
@@ -100,6 +102,8 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
       - uses: gradle/actions/setup-gradle@v6
+      - name: Download Gradle plugins (with retry)
+        run: sh scripts/ci-warmup-gradle.sh
 
       - name: Build signed release APK
         env:

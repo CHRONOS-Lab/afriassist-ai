@@ -48,6 +48,8 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
       - uses: gradle/actions/setup-gradle@v6
+      - name: Download Gradle plugins (with retry)
+        run: sh scripts/ci-warmup-gradle.sh
       - name: Kotlin style (ktlint)
         run: ./gradlew ktlintCheck
       - name: Static analysis (detekt)
@@ -77,6 +79,8 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
       - uses: gradle/actions/setup-gradle@v6
+      - name: Download Gradle plugins (with retry)
+        run: sh scripts/ci-warmup-gradle.sh
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
       - name: Require at least one executed test
@@ -114,5 +118,7 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
       - uses: gradle/actions/setup-gradle@v6
+      - name: Download Gradle plugins (with retry)
+        run: sh scripts/ci-warmup-gradle.sh
       - name: Build debug APK
         run: ./gradlew assembleDebug

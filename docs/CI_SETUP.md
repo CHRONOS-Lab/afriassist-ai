@@ -1,6 +1,6 @@
 # CI setup (for the repository admin)
 
-`.github/workflows/strict-ci.yml` runs on every pull request to `main` or `dev`, and on every push to `dev`. Its jobs are `secret-and-hygiene-scan`, `code-quality-and-lint`, `unit-tests` and `build-verification`. It needs no secret and no paid service: GitHub Actions minutes are free on public repositories.
+`.github/workflows/strict-ci.yml` runs on every pull request to `main` or `dev`, and on every push to `dev`. Its jobs are `secret-and-hygiene-scan`, `code-quality-and-lint` (ktlint, detekt, Android lint), `unit-tests` and `build-verification`. It needs no secret and no paid service: GitHub Actions minutes are free on public repositories.
 
 `.github/workflows/release.yml` delivers the app: a tag `vX.Y.Z` on `main` publishes a signed APK as a GitHub Release. See section 3.
 
@@ -64,3 +64,15 @@ git push origin v1.0.0
 The workflow checks that the tag is on `main`, builds the APK with `versionName` 1.0.0 and `versionCode` 10000 (major x 10000 + minor x 100 + patch), verifies its signature and publishes it under **Releases** with notes generated from the merged pull requests. Testers download the `.apk` from there. Each new tag must be higher than the last one, or phones refuse the update.
 
 On pull requests that change the build files, the same workflow only checks that the release build compiles. It publishes nothing.
+
+## 4. For developers: check style before pushing
+
+`code-quality-and-lint` rejects badly formatted code (ktlint) and code smells (detekt, rules in `config/detekt/detekt.yml`). When it fails, download the `lint-report` artifact from the run to see each file and line.
+
+To catch this before CI, install the pre-push hook once per clone:
+
+```sh
+sh scripts/install-hooks.sh
+```
+
+Every `git push` then runs `./gradlew ktlintCheck detekt` and stops on an error. `./gradlew ktlintFormat` fixes most style errors by itself. `git push --no-verify` skips the hook once.

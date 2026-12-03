@@ -48,6 +48,10 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
       - uses: gradle/actions/setup-gradle@v6
+      - name: Kotlin style (ktlint)
+        run: ./gradlew ktlintCheck
+      - name: Static analysis (detekt)
+        run: ./gradlew detekt
       - name: Android lint
         run: ./gradlew lintDebug
       - name: Upload lint report
@@ -55,7 +59,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: lint-report
-          path: app/build/reports/lint-results-debug.*
+          path: |
+            app/build/reports/ktlint/
+            app/build/reports/detekt/
+            app/build/reports/lint-results-debug.*
           retention-days: 7
 
   unit-tests:

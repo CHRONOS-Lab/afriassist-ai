@@ -1,0 +1,39 @@
+# Overrides on top of detekt's default config (buildUponDefaultConfig = true).
+# Rule names follow detekt 2.0.
+
+complexity:
+  LongMethod:
+    active: true
+    allowedLines: 60
+  CyclomaticComplexMethod:
+    active: true
+    allowedComplexity: 15
+
+empty-blocks:
+  EmptyCatchBlock:
+    active: true
+
+naming:
+  FunctionNaming:
+    active: true
+    ignoreAnnotated: ['Composable']
+
+style:
+  ForbiddenMethodCall:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+    methods:
+      - reason: 'Use android.util.Log or a logger, not println, in production code.'
+        value: 'kotlin.io.println'
+      - reason: 'Use android.util.Log or a logger, not print, in production code.'
+        value: 'kotlin.io.print'
+  UnusedImport:
+    active: true
+  UnusedVariable:
+    active: true
+  UnusedParameter:
+    active: true
+  UnusedPrivateProperty:
+    active: true
+  UnusedPrivateFunction:
+    active: true

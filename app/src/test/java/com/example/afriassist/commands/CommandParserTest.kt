@@ -10,7 +10,8 @@ class CommandParserTest {
     fun opensAppsInEnglishAndFrench() {
         assertEquals(Command(CommandType.OPEN_APP, "whatsapp"), parser.parse("Open WhatsApp"))
         assertEquals(Command(CommandType.OPEN_APP, "whatsapp"), parser.parse("ouvre WhatsApp"))
-        assertEquals(Command(CommandType.OPEN_APP, "camera"), parser.parse("launch the camera"))
+        assertEquals(Command(CommandType.OPEN_APP, "whatsapp"), parser.parse("Go to WhatsApp"))
+        assertEquals(CommandType.OPEN_CAMERA, parser.parse("launch the camera").type)
     }
 
     @Test
@@ -29,14 +30,15 @@ class CommandParserTest {
     fun callsAContactAndIgnoresFillerWords() {
         assertEquals(Command(CommandType.CALL_CONTACT, "maman"), parser.parse("appelle vite maman"))
         assertEquals(Command(CommandType.CALL_CONTACT, "maman"), parser.parse("Call Maman please"))
+        assertEquals(Command(CommandType.CALL_CONTACT, "mother"), parser.parse("Call my mother"))
         assertEquals(
-            Command(CommandType.CALL_CONTACT, "maman"),
-            parser.parse("appelle maman s'il te plaît")
+            Command(CommandType.CALL_CONTACT, "mere"),
+            parser.parse("S'il te plaît, appelle ma mère")
         )
     }
 
     @Test
-    fun opensAWhatsAppChat() {
+    fun separatesWhatsAppChatsFromTextMessages() {
         assertEquals(
             Command(CommandType.WHATSAPP_CHAT, "john"),
             parser.parse("message John on WhatsApp")
@@ -45,6 +47,16 @@ class CommandParserTest {
             Command(CommandType.WHATSAPP_CHAT, "elisabeth"),
             parser.parse("écris à Elisabeth sur WhatsApp")
         )
+        assertEquals(Command(CommandType.SEND_TEXT, "brother"), parser.parse("Text my brother"))
+        assertEquals(Command(CommandType.SEND_TEXT, "frere"), parser.parse("Écris à mon frère"))
+    }
+
+    @Test
+    fun keepsTheTimeForAlarmsAndTimers() {
+        assertEquals(CommandType.SET_ALARM, parser.parse("Set an alarm for 6 AM").type)
+        assertEquals("set an alarm for 6 am", parser.parse("Set an alarm for 6 AM").argument)
+        assertEquals(CommandType.SET_TIMER, parser.parse("Set a timer for 5 minutes").type)
+        assertEquals("", parser.parse("Open settings").argument)
     }
 
     @Test
@@ -56,6 +68,12 @@ class CommandParserTest {
         assertEquals(CommandType.VOLUME_DOWN, parser.parse("baisse le son").type)
         assertEquals(CommandType.MUTE, parser.parse("mute").type)
         assertEquals(CommandType.HELP, parser.parse("help").type)
+    }
+
+    @Test
+    fun understandsWifiWithOrWithoutTheDash() {
+        assertEquals(CommandType.WIFI_ON, parser.parse("turn on wifi").type)
+        assertEquals(CommandType.WIFI_OFF, parser.parse("Coupe le Wi-Fi").type)
     }
 
     @Test

@@ -18,8 +18,9 @@ data class ActionResult(val success: Boolean, val message: String)
 
 /** Runs a command on the phone. Dev 2 plugs the other actions in here. */
 class ActionExecutor(private val context: Context) {
+    private val quick = QuickActions(context)
 
-    fun execute(command: Command): ActionResult = when (command.type) {
+    fun execute(command: Command): ActionResult = quick.run(command) ?: when (command.type) {
         CommandType.OPEN_APP -> openApp(command.argument)
         CommandType.SEARCH_WEB -> searchWeb(command.argument)
         CommandType.HELP -> ActionResult(true, HELP_TEXT)

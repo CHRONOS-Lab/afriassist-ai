@@ -1,4 +1,3 @@
-
 package com.example.afriassist
 
 import android.content.Context
@@ -7,15 +6,17 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 
+private const val MAX_PERCENT = 100
+private const val MAX_BRIGHTNESS_VALUE = 255
+private const val DEFAULT_BRIGHTNESS_VALUE = 128
+
 class BrightnessManager(context: Context) {
 
     private val appContext = context.applicationContext
 
     // Check whether AfriAssist can modify screen brightness
-    fun hasPermission(): Boolean {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-                Settings.System.canWrite(appContext)
-    }
+    fun hasPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+        Settings.System.canWrite(appContext)
 
     // Open Android settings to request permission
     fun requestPermission() {
@@ -35,8 +36,15 @@ class BrightnessManager(context: Context) {
     fun setBrightness(percent: Int): Boolean {
         if (!hasPermission()) return false
 
-        val safePercent = percent.coerceIn(0, 100)
-        val brightnessValue = safePercent * 255 / 100
+        val safePercent = percent.coerceIn(0, MAX_PERCENT)
+        val brightnessValue = safePercent * MAX_BRIGHTNESS_VALUE / MAX_PERCENT
+
+        // Switch off automatic brightness first, or some phones (HiOS, XOS) ignore the change
+        Settings.System.putInt(
+            appContext.contentResolver,
+            Settings.System.SCREEN_BRIGHTNESS_MODE,
+            Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+        )
 
         return Settings.System.putInt(
             appContext.contentResolver,
@@ -50,10 +58,9 @@ class BrightnessManager(context: Context) {
         val brightness = Settings.System.getInt(
             appContext.contentResolver,
             Settings.System.SCREEN_BRIGHTNESS,
-            128
+            DEFAULT_BRIGHTNESS_VALUE
         )
 
-        return brightness * 100 / 255
+        return brightness * MAX_PERCENT / MAX_BRIGHTNESS_VALUE
     }
 }
-

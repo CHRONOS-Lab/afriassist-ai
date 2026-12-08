@@ -1,16 +1,16 @@
 package com.example.afriassist
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
+
+private const val LOG_TAG = "AfriAssist"
 
 object CallManager {
 
-    fun openDialer(
-        context: Context,
-        phoneNumber: String
-    ): String {
-
+    fun openDialer(context: Context, phoneNumber: String): String {
         val number = phoneNumber.trim()
 
         if (number.isEmpty()) {
@@ -18,7 +18,6 @@ object CallManager {
         }
 
         return try {
-
             val intent = Intent(Intent.ACTION_DIAL).apply {
                 data = Uri.fromParts("tel", number, null)
             }
@@ -26,12 +25,9 @@ object CallManager {
             context.startActivity(intent)
 
             "Opening dialer for $number"
-
-        } catch (e: Exception) {
-
+        } catch (error: ActivityNotFoundException) {
+            Log.w(LOG_TAG, "No dialer found", error)
             "Unable to open phone dialer"
         }
     }
 }
-
-

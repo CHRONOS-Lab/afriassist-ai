@@ -29,18 +29,14 @@ class VolumeManager(context: Context) {
     }
 
     // Get current media volume
-    fun getCurrentVolume(): Int {
-        return audioManager.getStreamVolume(
-            AudioManager.STREAM_MUSIC
-        )
-    }
+    fun getCurrentVolume(): Int = audioManager.getStreamVolume(
+        AudioManager.STREAM_MUSIC
+    )
 
     // Get maximum media volume
-    fun getMaxVolume(): Int {
-        return audioManager.getStreamMaxVolume(
-            AudioManager.STREAM_MUSIC
-        )
-    }
+    fun getMaxVolume(): Int = audioManager.getStreamMaxVolume(
+        AudioManager.STREAM_MUSIC
+    )
 
     // Set volume using a percentage (0 to 100)
     fun setVolumePercent(percent: Int) {
@@ -48,7 +44,7 @@ class VolumeManager(context: Context) {
 
         val targetVolume = (
             safePercent * getMaxVolume() / 100.0
-        ).roundToInt()
+            ).roundToInt()
 
         audioManager.setStreamVolume(
             AudioManager.STREAM_MUSIC,
@@ -57,4 +53,3 @@ class VolumeManager(context: Context) {
         )
     }
 }
-

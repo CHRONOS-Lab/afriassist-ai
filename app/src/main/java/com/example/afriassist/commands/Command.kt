@@ -1,6 +1,6 @@
 package com.example.afriassist.commands
 
-/** The 10 command names agreed by the whole team, plus UNKNOWN for sentences we do not understand. */
+/** Every command the app knows, plus UNKNOWN for sentences we do not understand. */
 enum class CommandType {
     OPEN_APP,
     SEARCH_WEB,
@@ -12,6 +12,30 @@ enum class CommandType {
     VOLUME_DOWN,
     MUTE,
     HELP,
+    ANSWER_CALL,
+    REJECT_CALL,
+    END_CALL,
+    SEND_TEXT,
+    READ_MESSAGE,
+    WIFI_ON,
+    WIFI_OFF,
+    BLUETOOTH_ON,
+    BLUETOOTH_OFF,
+    SET_ALARM,
+    CANCEL_ALARM,
+    SET_TIMER,
+    CHECK_TIME,
+    CHECK_DATE,
+    OPEN_CAMERA,
+    TAKE_PHOTO,
+    OPEN_GALLERY,
+    PLAY_MUSIC,
+    PAUSE_MUSIC,
+    RESUME_MUSIC,
+    OPEN_SETTINGS,
+    FLASHLIGHT_ON,
+    FLASHLIGHT_OFF,
+    OPEN_CONTACTS,
     UNKNOWN
 }
 

@@ -8,9 +8,11 @@ internal class SimpleRule(
     fulfulde: List<String> = emptyList(),
     val keepText: Boolean = false
 ) {
+    /** Every phrase as it was written, to show it in a suggestion. */
+    val displayPhrases: List<String> = english + french + fulfulde
+
     /** Every phrase, cleaned the same way as the sentence. */
-    val phrases: List<String> =
-        (english + french + fulfulde).map { compactText(normalizeText(it)) }
+    val phrases: List<String> = displayPhrases.map { compactText(normalizeText(it)) }
 }
 
 /** A command that starts with a verb and is followed by what it is about, like an app name. */
@@ -25,6 +27,22 @@ internal class ArgumentRule(
     val prefixes: List<String> =
         prefixes.map { normalizeText(it) }.sortedByDescending { it.length }
     val suffixes: List<String> = suffixes.map { normalizeText(it) }
+}
+
+/**
+ * A command made of a thing (wifi, flashlight, volume...) and a direction (on or off, up or down).
+ * It catches sentences the fixed phrases miss, like "put the flashlight on".
+ */
+internal class AxisRule(
+    objects: List<String>,
+    val positive: CommandType,
+    val negative: CommandType,
+    positiveWords: List<String>,
+    negativeWords: List<String>
+) {
+    val objects: Set<String> = objects.map { normalizeText(it) }.toSet()
+    val positiveWords: Set<String> = positiveWords.map { normalizeText(it) }.toSet()
+    val negativeWords: Set<String> = negativeWords.map { normalizeText(it) }.toSet()
 }
 
 // Tried first: searching and WhatsApp chats ("message John on WhatsApp").
@@ -54,8 +72,8 @@ internal val firstArgumentRules = listOf(
     )
 )
 
-// Tried last, when no fixed phrase matched.
-internal val lastArgumentRules = listOf(
+// Tried after the fixed phrases: calling and texting a person.
+internal val contactRules = listOf(
     ArgumentRule(
         type = CommandType.CALL_CONTACT,
         prefixes = listOf(
@@ -75,7 +93,11 @@ internal val lastArgumentRules = listOf(
             "send message", "text", "envoie un sms a", "envoie un sms", "envoie un message a",
             "envoie un message", "ecris a", "ecrire a"
         )
-    ),
+    )
+)
+
+// Tried last, when nothing else matched: opening an app by its name.
+internal val openRules = listOf(
     ArgumentRule(
         type = CommandType.OPEN_APP,
         prefixes = listOf(
@@ -214,33 +236,39 @@ internal val simpleRules = listOf(
     SimpleRule(
         CommandType.FLASHLIGHT_OFF,
         english = listOf(
-            "Turn off the flashlight",
-            "Switch off torch",
-            "Turn the light off",
-            "Flashlight off",
-            "Torch off",
-            "Turn off the torch",
-            "Turn off the light"
+            "Turn off the flash", "Switch off the flashlight", "Switch off the light",
+            "Turn flashlight off", "Flash off", "Disable the flashlight", "Close the flashlight",
+            "Turn off the flashlight", "Switch off torch", "Turn the light off", "Flashlight off",
+            "Torch off", "Turn off the torch", "Turn off the light"
         ),
         french = listOf(
             "Éteins la lampe torche",
             "Désactive la lampe",
             "Coupe la lumière",
-            "Éteins la lampe"
+            "Éteins la lampe",
+            "Éteins la lampe de poche",
+            "Éteins le flash",
+            "Éteins la lumière"
         )
     ),
     SimpleRule(
         CommandType.FLASHLIGHT_ON,
         english = listOf(
-            "Turn on the flashlight",
-            "Switch on torch",
-            "Light up",
-            "Flashlight on",
-            "Torch on",
-            "Turn on the torch",
-            "Turn on the light"
+            "Turn on the flashlight", "Switch on torch", "Light up", "Flashlight on", "Torch on",
+            "Turn on the torch", "Turn on the light", "Turn on the flash",
+            "Switch on the flashlight", "Switch on the light", "Turn flashlight on", "Flash on",
+            "Enable the flashlight", "Open the flashlight"
         ),
-        french = listOf("Allume la lampe torche", "Active la lampe", "Éclaire", "Allume la lampe")
+        french = listOf(
+            "Allume la lampe torche",
+            "Active la lampe",
+            "Éclaire",
+            "Allume la lampe",
+            "Allume la lampe de poche",
+            "Allume le flash",
+            "Allume la lumière",
+            "Active la torche"
+        )
     ),
     SimpleRule(
         CommandType.VOLUME_UP,
@@ -396,5 +424,54 @@ internal val simpleRules = listOf(
         CommandType.HELP,
         english = listOf("Help", "What can I say"),
         french = listOf("Aide", "Que puis-je dire")
+    )
+)
+
+private val turnOn = listOf(
+    "on", "enable", "start", "connect", "allume", "active", "activer", "mets", "demarre"
+)
+private val turnOff = listOf(
+    "off", "disable", "stop", "disconnect", "eteins", "eteindre", "desactive", "desactiver",
+    "coupe", "couper", "arrete"
+)
+private val raise = listOf(
+    "up", "increase", "raise", "higher", "more", "brighter", "louder", "augmente", "augmenter",
+    "monte", "monter", "plus"
+)
+private val lower = listOf(
+    "down", "decrease", "lower", "reduce", "less", "dim", "dimmer", "quieter", "baisse", "baisser",
+    "diminue", "diminuer", "reduis", "moins"
+)
+
+// Tried after the contact rules: a thing and a direction, in any order.
+internal val axisRules = listOf(
+    AxisRule(listOf("wifi"), CommandType.WIFI_ON, CommandType.WIFI_OFF, turnOn, turnOff),
+    AxisRule(
+        listOf("bluetooth"),
+        CommandType.BLUETOOTH_ON,
+        CommandType.BLUETOOTH_OFF,
+        turnOn,
+        turnOff
+    ),
+    AxisRule(
+        listOf("flashlight", "flash", "torch", "torche", "lampe", "lumiere", "light"),
+        CommandType.FLASHLIGHT_ON,
+        CommandType.FLASHLIGHT_OFF,
+        turnOn,
+        turnOff
+    ),
+    AxisRule(
+        listOf("brightness", "luminosite", "lumineux", "bright"),
+        CommandType.BRIGHTNESS_UP,
+        CommandType.BRIGHTNESS_DOWN,
+        raise,
+        lower
+    ),
+    AxisRule(
+        listOf("volume", "sound", "son", "audio"),
+        CommandType.VOLUME_UP,
+        CommandType.VOLUME_DOWN,
+        raise,
+        lower
     )
 )

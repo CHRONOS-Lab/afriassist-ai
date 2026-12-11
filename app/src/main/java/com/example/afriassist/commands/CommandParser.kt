@@ -2,8 +2,7 @@ package com.example.afriassist.commands
 
 /**
  * The "brain": reads a sentence and decides which command it is.
- * It is rule based. It only understands the fixed phrases in CommandRules.kt,
- * not free sentences.
+ * It is rule based. It only understands the rules in CommandRules.kt, not free sentences.
  */
 class CommandParser {
 
@@ -20,7 +19,9 @@ class CommandParser {
 
         return matchArgument(text, firstArgumentRules)
             ?: matchPhrase(text)
-            ?: matchArgument(text, lastArgumentRules)
+            ?: matchArgument(text, contactRules)
+            ?: matchAxis(text)
+            ?: matchArgument(text, openRules)
             ?: Command(CommandType.UNKNOWN, text)
     }
 
@@ -42,6 +43,24 @@ class CommandParser {
         val padded = " ${compactText(text)} "
         val rule = simpleRules.firstOrNull { rule -> rule.phrases.any { padded.contains(" $it ") } }
         return rule?.let { Command(it.type, if (it.keepText) text else "") }
+    }
+
+    private fun matchAxis(text: String): Command? {
+        val words = compactText(text).split(" ").toSet()
+        return axisRules.firstNotNullOfOrNull { rule -> decide(rule, words) }
+    }
+
+    /** A thing and exactly one direction ("flashlight" and "on") give a command. */
+    private fun decide(rule: AxisRule, words: Set<String>): Command? {
+        val hasThing = words.any { it in rule.objects }
+        val positive = words.any { it in rule.positiveWords }
+        val negative = words.any { it in rule.negativeWords }
+        return when {
+            !hasThing -> null
+            positive && !negative -> Command(rule.positive)
+            negative && !positive -> Command(rule.negative)
+            else -> null
+        }
     }
 
     private fun removeFillers(text: String): String {

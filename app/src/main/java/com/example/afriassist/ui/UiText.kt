@@ -19,7 +19,9 @@ data class UiText(
     val no: String,
     val cancelled: String,
     val askCall: String,
-    val askChat: String
+    val askChat: String,
+    val askSuggestion: String,
+    val notUnderstood: String
 )
 
 private val englishText = UiText(
@@ -33,7 +35,9 @@ private val englishText = UiText(
     no = "NO",
     cancelled = "Cancelled.",
     askCall = "Call %s?",
-    askChat = "Open the WhatsApp chat with %s?"
+    askChat = "Open the WhatsApp chat with %s?",
+    askSuggestion = "Did you mean: %s?",
+    notUnderstood = "I did not understand. Type help to see what you can say."
 )
 
 private val frenchText = UiText(
@@ -47,7 +51,9 @@ private val frenchText = UiText(
     no = "NON",
     cancelled = "Annulé.",
     askCall = "Appeler %s ?",
-    askChat = "Ouvrir la discussion WhatsApp avec %s ?"
+    askChat = "Ouvrir la discussion WhatsApp avec %s ?",
+    askSuggestion = "Vous vouliez dire : %s ?",
+    notUnderstood = "Je n'ai pas compris. Écrivez aide pour voir ce que vous pouvez dire."
 )
 
 /**

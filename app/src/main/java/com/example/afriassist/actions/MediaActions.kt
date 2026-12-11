@@ -10,12 +10,18 @@ import android.view.KeyEvent
 
 private const val LOG_TAG = "AfriAssist"
 
-/** Commands that control the music that is playing, and the flashlight. */
+/** Commands that control the sound, the music that is playing, and the flashlight. */
 class MediaActions(private val context: Context) {
 
     fun pauseMusic(): ActionResult = pressKey(KeyEvent.KEYCODE_MEDIA_PAUSE, "Music paused.")
 
     fun resumeMusic(): ActionResult = pressKey(KeyEvent.KEYCODE_MEDIA_PLAY, "Playing the music.")
+
+    fun volumeUp(): ActionResult = changeVolume(AudioManager.ADJUST_RAISE, "Volume up.")
+
+    fun volumeDown(): ActionResult = changeVolume(AudioManager.ADJUST_LOWER, "Volume down.")
+
+    fun mute(): ActionResult = changeVolume(AudioManager.ADJUST_MUTE, "Sound muted.")
 
     fun flashlight(on: Boolean): ActionResult {
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -34,6 +40,12 @@ class MediaActions(private val context: Context) {
             Log.w(LOG_TAG, "Flashlight failed", error)
             ActionResult(false, "I could not use the flashlight.")
         }
+    }
+
+    private fun changeVolume(direction: Int, message: String): ActionResult {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        return ActionResult(true, message)
     }
 
     private fun pressKey(keyCode: Int, message: String): ActionResult {

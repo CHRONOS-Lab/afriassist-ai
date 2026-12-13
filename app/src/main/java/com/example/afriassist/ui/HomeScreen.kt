@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +26,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -48,47 +48,61 @@ import androidx.compose.ui.unit.dp
 import com.example.afriassist.R
 import com.example.afriassist.actions.ActionExecutor
 import com.example.afriassist.commands.CommandParser
-import com.example.afriassist.ui.theme.RelayBorderGray
-import com.example.afriassist.ui.theme.RelayCardWhite
-import com.example.afriassist.ui.theme.RelayNavy
 import com.example.afriassist.ui.theme.RelayNoRed
-import com.example.afriassist.ui.theme.RelayPrimaryBlue
-import com.example.afriassist.ui.theme.RelayTextMuted
-import com.example.afriassist.ui.theme.RelayTintBlue
 import com.example.afriassist.ui.theme.RelayYesGreen
 
 private val cardShape = RoundedCornerShape(20.dp)
 private val buttonShape = RoundedCornerShape(16.dp)
 
-/** Home screen in the Relay style: top bar, request, microphone, answer or confirmation. */
+/** Home screen in the Relay style: top bar, settings, request, microphone, answer or confirmation. */
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
+fun HomeScreen(
+    isDarkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val state = remember {
         HomeState(
             parser = CommandParser(),
             executor = ActionExecutor(context),
-            store = LanguageStore(context)
+            store = LanguageStore(context),
+            themeStore = ThemeStore(context)
         )
     }
     val text = uiTextFor(state.language)
     val confirmation = confirmationOf(state, text)
     var showLanguages by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        TopBar(text.title, state.language.code) { showLanguages = true }
-        if (confirmation == null) {
-            HomePanel(state, text)
-        } else {
-            ConfirmationPanel(confirmation, text)
-        }
+        TopBar(
+            title = text.title,
+            code = state.language.code,
+            onLanguageClick = { showLanguages = true },
+            onSettingsClick = { showSettings = true }
+        )
+        if (confirmation == null) HomePanel(state, text) else ConfirmationPanel(confirmation, text)
+    }
+    if (showSettings) {
+        SettingsDialog(
+            isDarkTheme = isDarkTheme,
+            onDarkThemeChange = onDarkThemeChange,
+            confirmBeforeActions = state.confirmRequired,
+            onConfirmBeforeActionsChange = state::setConfirmBeforeActions,
+            currentLanguageLabel = state.language.label,
+            onOpenLanguagePicker = {
+                showSettings = false
+                showLanguages = true
+            },
+            onDismiss = { showSettings = false }
+        )
     }
     if (showLanguages) {
         LanguageDialog(
@@ -104,30 +118,36 @@ fun HomeScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TopBar(title: String, code: String, onLanguageClick: () -> Unit) {
+private fun TopBar(
+    title: String,
+    code: String,
+    onLanguageClick: () -> Unit,
+    onSettingsClick: () -> Unit
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = title, style = MaterialTheme.typography.titleLarge, color = RelayNavy)
-        Surface(
-            modifier = Modifier
-                .height(48.dp)
-                .clickable(onClick = onLanguageClick),
-            shape = RoundedCornerShape(24.dp),
-            color = RelayTintBlue,
-            border = BorderStroke(1.dp, RelayBorderGray)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier.padding(horizontal = 20.dp),
-                contentAlignment = Alignment.Center
+            LanguagePill(code = code, onClick = onLanguageClick)
+            IconButton(
+                onClick = onSettingsClick,
+                modifier = Modifier.size(48.dp)
             ) {
-                Text(
-                    text = code,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = RelayNavy
+                Icon(
+                    painter = painterResource(R.drawable.ic_open_app),
+                    contentDescription = "Settings",
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
@@ -135,9 +155,37 @@ private fun TopBar(title: String, code: String, onLanguageClick: () -> Unit) {
 }
 
 @Composable
+private fun LanguagePill(code: String, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .height(48.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = code,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
 private fun HomePanel(state: HomeState, text: UiText) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(text = text.headline, style = MaterialTheme.typography.displayLarge, color = RelayNavy)
+        Text(
+            text = text.headline,
+            style = MaterialTheme.typography.displayLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
         OutlinedTextField(
             value = state.input,
             onValueChange = { state.input = it },
@@ -149,7 +197,10 @@ private fun HomePanel(state: HomeState, text: UiText) {
             modifier = Modifier.fillMaxWidth()
         )
         PrimaryButton(label = text.send, onClick = state::send)
-        SpeakCard(text) { state.say(text.voiceHint) }
+        SpeakCard(text) {
+            // TODO(Dev 3): Launch speech recognizer and pass result to state
+            state.say(text.voiceHint)
+        }
         AnswerCard(title = text.answerTitle, answer = state.answer ?: text.startHint)
     }
 }
@@ -159,7 +210,10 @@ private fun PrimaryButton(label: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         shape = buttonShape,
-        colors = ButtonDefaults.buttonColors(containerColor = RelayPrimaryBlue),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .height(60.dp)
@@ -175,7 +229,7 @@ private fun SpeakCard(text: UiText, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = cardShape,
-        colors = CardDefaults.cardColors(containerColor = RelayTintBlue)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Row(
             modifier = Modifier.padding(20.dp),
@@ -185,13 +239,13 @@ private fun SpeakCard(text: UiText, onClick: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(56.dp)
-                    .background(RelayPrimaryBlue, CircleShape),
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_mic),
                     contentDescription = text.speakTitle,
-                    tint = Color.White,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -199,12 +253,12 @@ private fun SpeakCard(text: UiText, onClick: () -> Unit) {
                 Text(
                     text = text.speakTitle,
                     style = MaterialTheme.typography.titleLarge,
-                    color = RelayNavy
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = text.speakHint,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = RelayTextMuted
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -216,8 +270,8 @@ private fun WhiteCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = cardShape,
-        colors = CardDefaults.cardColors(containerColor = RelayCardWhite),
-        border = BorderStroke(1.dp, RelayBorderGray),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         content = content
     )
 }
@@ -233,9 +287,13 @@ private fun AnswerCard(title: String, answer: String) {
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
-                color = RelayTextMuted
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(text = answer, style = MaterialTheme.typography.bodyLarge, color = RelayNavy)
+            Text(
+                text = answer,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
@@ -246,13 +304,13 @@ private fun ConfirmationPanel(confirmation: ConfirmUi, text: UiText) {
         Text(
             text = confirmation.title,
             style = MaterialTheme.typography.displayLarge,
-            color = RelayNavy
+            color = MaterialTheme.colorScheme.onBackground
         )
         WhiteCard {
             Text(
                 text = confirmation.question,
                 style = MaterialTheme.typography.headlineMedium,
-                color = RelayNavy,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(20.dp)
             )
         }
@@ -303,7 +361,7 @@ private fun LanguageDialog(
                         Text(
                             text = "$mark${option.label} (${option.code})",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = RelayNavy
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }

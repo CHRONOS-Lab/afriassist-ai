@@ -10,18 +10,21 @@ import com.example.afriassist.commands.CommandSuggester
 import com.example.afriassist.commands.CommandType
 import com.example.afriassist.commands.Suggestion
 
-/** Commands that must get a YES before they run, because they call or write to a person. */
+/** Commands that can ask for a YES before they run, because they call or write to a person. */
 private val needsConfirmation = setOf(CommandType.CALL_CONTACT, CommandType.WHATSAPP_CHAT)
 
 /** Everything the home screen remembers, and what happens when the user taps something. */
 class HomeState(
     private val parser: CommandParser,
     private val executor: ActionExecutor,
-    private val store: LanguageStore
+    private val store: LanguageStore,
+    private val themeStore: ThemeStore? = null
 ) {
     private val suggester = CommandSuggester(parser)
 
     var language by mutableStateOf(store.load())
+        private set
+    var confirmRequired by mutableStateOf(themeStore?.isConfirmRequired() ?: true)
         private set
     var input by mutableStateOf("")
     var answer by mutableStateOf<String?>(null)
@@ -34,6 +37,11 @@ class HomeState(
     fun chooseLanguage(chosen: AppLanguage) {
         language = chosen
         store.save(chosen)
+    }
+
+    fun setConfirmBeforeActions(enabled: Boolean) {
+        confirmRequired = enabled
+        themeStore?.setConfirmRequired(enabled)
     }
 
     fun send() {
@@ -69,7 +77,10 @@ class HomeState(
     }
 
     private fun handle(command: Command) {
-        if (command.type in needsConfirmation && command.argument.isNotBlank()) {
+        val shouldConfirm = confirmRequired &&
+            command.type in needsConfirmation &&
+            command.argument.isNotBlank()
+        if (shouldConfirm) {
             pending = command
         } else {
             answer = executor.execute(command).message

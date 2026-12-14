@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.afriassist.actions.ContactFinder
 import com.example.afriassist.ui.HomeScreen
+import com.example.afriassist.ui.SplashScreen
 import com.example.afriassist.ui.ThemeStore
 import com.example.afriassist.ui.theme.AfriAssistTheme
 
@@ -34,9 +35,10 @@ class MainActivity : ComponentActivity() {
         val themeStore = ThemeStore(this)
         setContent {
             var isDarkTheme by remember { mutableStateOf(themeStore.isDarkTheme()) }
+            var showSplash by remember { mutableStateOf(true) }
 
-            LaunchedEffect(isDarkTheme) {
-                val style = if (isDarkTheme) {
+            LaunchedEffect(isDarkTheme, showSplash) {
+                val style = if (isDarkTheme || showSplash) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -45,15 +47,19 @@ class MainActivity : ComponentActivity() {
             }
 
             AfriAssistTheme(darkTheme = isDarkTheme) {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    HomeScreen(
-                        isDarkTheme = isDarkTheme,
-                        onDarkThemeChange = { enabled ->
-                            isDarkTheme = enabled
-                            themeStore.setDarkTheme(enabled)
-                        },
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                if (showSplash) {
+                    SplashScreen(onFinished = { showSplash = false })
+                } else {
+                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                        HomeScreen(
+                            isDarkTheme = isDarkTheme,
+                            onDarkThemeChange = { enabled ->
+                                isDarkTheme = enabled
+                                themeStore.setDarkTheme(enabled)
+                            },
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                    }
                 }
             }
         }

@@ -6,13 +6,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +32,12 @@ fun SettingsDialog(
     onDarkThemeChange: (Boolean) -> Unit,
     confirmBeforeActions: Boolean,
     onConfirmBeforeActionsChange: (Boolean) -> Unit,
+    spokenFeedback: Boolean,
+    onSpokenFeedbackChange: (Boolean) -> Unit,
+    voiceLockEnabled: Boolean,
+    ownerEnrolled: Boolean,
+    onEnrollOwnerVoice: (String) -> Unit,
+    onToggleVoiceLock: (Boolean) -> Unit,
     currentLanguageLabel: String,
     onOpenLanguagePicker: () -> Unit,
     onDismiss: () -> Unit
@@ -38,33 +52,83 @@ fun SettingsDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 ToggleSettingRow(
-                    title = "Dark Theme",
-                    subtitle = if (isDarkTheme) "Relay Navy mode" else "Light Canvas mode",
-                    checked = isDarkTheme,
-                    onToggle = onDarkThemeChange
+                    "Dark Theme",
+                    "Relay Navy dark appearance",
+                    isDarkTheme,
+                    onDarkThemeChange
                 )
                 HorizontalDivider()
                 ToggleSettingRow(
-                    title = "Confirm Calls & Messages",
-                    subtitle = "Ask YES/NO before contacting someone",
-                    checked = confirmBeforeActions,
-                    onToggle = onConfirmBeforeActionsChange
+                    "Spoken Audio Feedback",
+                    "Read answers aloud offline",
+                    spokenFeedback,
+                    onSpokenFeedbackChange
                 )
                 HorizontalDivider()
-                LanguageSettingRow(
-                    languageLabel = currentLanguageLabel,
-                    onClick = onOpenLanguagePicker
+                ToggleSettingRow(
+                    "Confirm Calls & MoMo",
+                    "Ask YES/NO before running",
+                    confirmBeforeActions,
+                    onConfirmBeforeActionsChange
                 )
+                HorizontalDivider()
+                VoiceLockSection(
+                    voiceLockEnabled,
+                    ownerEnrolled,
+                    onEnrollOwnerVoice,
+                    onToggleVoiceLock
+                )
+                HorizontalDivider()
+                LanguageSettingRow(currentLanguageLabel, onOpenLanguagePicker)
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Done", style = MaterialTheme.typography.bodyLarge)
+                Text("Done", style = MaterialTheme.typography.bodyLarge)
             }
         }
     )
+}
+
+@Composable
+private fun VoiceLockSection(
+    voiceLockEnabled: Boolean,
+    ownerEnrolled: Boolean,
+    onEnrollOwnerVoice: (String) -> Unit,
+    onToggleVoiceLock: (Boolean) -> Unit
+) {
+    var phraseInput by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ToggleSettingRow(
+            title = "Owner Voice Lock (MoMo)",
+            subtitle = if (ownerEnrolled) "Enrolled & active" else "Enroll secret phrase below",
+            checked = voiceLockEnabled && ownerEnrolled,
+            onToggle = { enabled -> if (ownerEnrolled) onToggleVoiceLock(enabled) }
+        )
+        OutlinedTextField(
+            value = phraseInput,
+            onValueChange = { phraseInput = it },
+            placeholder = { Text("Secret voice passphrase") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            onClick = {
+                if (phraseInput.isNotBlank()) {
+                    onEnrollOwnerVoice(phraseInput)
+                    phraseInput = ""
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (ownerEnrolled) "Update Owner Voice Phrase" else "Enroll Owner Voice")
+        }
+    }
 }
 
 @Composable
@@ -104,7 +168,7 @@ private fun LanguageSettingRow(languageLabel: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

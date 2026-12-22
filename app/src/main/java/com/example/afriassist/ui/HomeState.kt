@@ -10,15 +10,22 @@ import com.example.afriassist.commands.CommandSuggester
 import com.example.afriassist.commands.CommandType
 import com.example.afriassist.commands.Suggestion
 
-/** Commands that can ask for a YES before they run, because they call or write to a person. */
-private val needsConfirmation = setOf(CommandType.CALL_CONTACT, CommandType.WHATSAPP_CHAT)
+private val needsConfirmation = setOf(
+    CommandType.CALL_CONTACT,
+    CommandType.WHATSAPP_CHAT,
+    CommandType.SEND_MONEY,
+    CommandType.MOBILE_MONEY
+)
+private val financialCommands = setOf(CommandType.SEND_MONEY, CommandType.MOBILE_MONEY)
 
-/** Everything the home screen remembers, and what happens when the user taps something. */
+/** Everything the home screen remembers, including voice security and spoken feedback. */
 class HomeState(
     private val parser: CommandParser,
     private val executor: ActionExecutor,
     private val store: LanguageStore,
-    private val themeStore: ThemeStore? = null
+    private val themeStore: ThemeStore? = null,
+    val securityStore: VoiceSecurityStore? = null,
+    private val speaker: VoiceFeedbackSpeaker? = null
 ) {
     private val suggester = CommandSuggester(parser)
 
@@ -26,10 +33,15 @@ class HomeState(
         private set
     var confirmRequired by mutableStateOf(themeStore?.isConfirmRequired() ?: true)
         private set
+    var voiceLockEnabled by mutableStateOf(securityStore?.isVoiceLockEnabled() ?: false)
+    var ownerEnrolled by mutableStateOf(securityStore?.isOwnerEnrolled() ?: false)
+    var spokenFeedbackEnabled by mutableStateOf(true)
     var input by mutableStateOf("")
     var answer by mutableStateOf<String?>(null)
         private set
     var pending by mutableStateOf<Command?>(null)
+        private set
+    var lockedCommand by mutableStateOf<Command?>(null)
         private set
     var suggestion by mutableStateOf<Suggestion?>(null)
         private set
@@ -44,14 +56,29 @@ class HomeState(
         themeStore?.setConfirmRequired(enabled)
     }
 
+    fun unlockAndRun(spokenPhrase: String) {
+        val command = lockedCommand ?: return
+        if (securityStore?.verifySpeaker(spokenPhrase) == true) {
+            lockedCommand = null
+            proceedAfterSecurity(command)
+        } else {
+            say("Voice verification failed. Access to Mobile Money denied.")
+        }
+    }
+
+    fun cancelSecurityLock() {
+        lockedCommand = null
+        say("Mobile Money action cancelled.")
+    }
+
     fun send() {
-        if (pending != null || suggestion != null) return
+        if (pending != null || suggestion != null || lockedCommand != null) return
         val command = parser.parse(input)
         if (command.type != CommandType.UNKNOWN) {
             handle(command)
         } else {
             val found = suggester.suggest(input)
-            if (found == null) answer = uiTextFor(language).notUnderstood else suggestion = found
+            if (found == null) say(uiTextFor(language).notUnderstood) else suggestion = found
         }
     }
 
@@ -67,23 +94,33 @@ class HomeState(
     }
 
     fun finish(message: String) {
-        answer = message
+        say(message)
         pending = null
         suggestion = null
+        lockedCommand = null
     }
 
     fun say(message: String) {
         answer = message
+        if (spokenFeedbackEnabled) speaker?.speak(message, language.code)
     }
 
     private fun handle(command: Command) {
-        val shouldConfirm = confirmRequired &&
-            command.type in needsConfirmation &&
-            command.argument.isNotBlank()
-        if (shouldConfirm) {
-            pending = command
+        val locked = voiceLockEnabled && ownerEnrolled && command.type in financialCommands
+        if (locked) {
+            lockedCommand = command
+            say("Voice lock active. Speak your owner passphrase to unlock Mobile Money.")
         } else {
-            answer = executor.execute(command).message
+            proceedAfterSecurity(command)
+        }
+    }
+
+    private fun proceedAfterSecurity(command: Command) {
+        if (confirmRequired && command.type in needsConfirmation) {
+            pending = command
+            say("Confirm ${command.argument.ifBlank { command.type.name }}? Tap Yes or No.")
+        } else {
+            say(executor.execute(command).message)
         }
     }
 }

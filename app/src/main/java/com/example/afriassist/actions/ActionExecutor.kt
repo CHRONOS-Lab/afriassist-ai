@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import com.example.afriassist.BrightnessManager
 import com.example.afriassist.CallManager
 import com.example.afriassist.WhatsAppManager
@@ -16,8 +17,8 @@ private const val LOG_TAG = "AfriAssist"
 private const val BRIGHTNESS_STEP = 20
 private const val MAX_PERCENT = 100
 private const val HELP_TEXT =
-    "You can say: open WhatsApp, search for pizza, call mother, what time is it, " +
-        "turn on the flashlight, volume up, set a timer for 5 minutes."
+    "You can say: open WhatsApp, search for pizza, call mother, send 3000 to mum, " +
+        "open momo, what time is it, turn on the flashlight, volume up."
 
 /** The answer after a command: did it work, and what to tell the user. */
 data class ActionResult(val success: Boolean, val message: String)
@@ -27,6 +28,7 @@ class ActionExecutor(private val context: Context) {
     private val quick = QuickActions(context)
     private val brightness = BrightnessManager(context)
     private val contacts = ContactFinder(context)
+    private val mobileMoney = MobileMoneyManager(context)
 
     fun execute(command: Command): ActionResult = quick.run(command) ?: when (command.type) {
         CommandType.OPEN_APP -> openApp(command.argument)
@@ -36,6 +38,10 @@ class ActionExecutor(private val context: Context) {
         CommandType.CALL_CONTACT -> callContact(command.argument)
 
         CommandType.WHATSAPP_CHAT -> chatWithContact(command.argument)
+
+        CommandType.SEND_MONEY -> sendMoney(command.argument)
+
+        CommandType.MOBILE_MONEY -> openMobileMoneyMenu(command.argument)
 
         CommandType.SEND_TEXT -> textContact(command.argument)
 
@@ -49,6 +55,47 @@ class ActionExecutor(private val context: Context) {
             ActionResult(false, "I did not understand. Type help to see what you can say.")
 
         else -> ActionResult(false, "This command is not connected yet.")
+    }
+
+    private fun sendMoney(rawArgument: String): ActionResult {
+        val tokens = normalizeText(rawArgument).split(" ").filter { it.isNotBlank() }
+        val amount = tokens.firstNotNullOfOrNull { it.toIntOrNull() }
+            ?: return ActionResult(false, "Please include an amount. Example: send 3000 to mum.")
+        val forcedOperator = when {
+            "orange" in tokens || "om" in tokens -> CameroonOperator.ORANGE
+            "mtn" in tokens || "momo" in tokens -> CameroonOperator.MTN
+            else -> null
+        }
+        val ignoredWords = setOf(
+            amount.toString(), "fcfa", "cfa", "francs", "to", "for", "a", "au", "aux", "haa",
+            "on", "via", "par", "with", "avec", "mtn", "momo", "orange", "om", "money"
+        )
+        val recipientQuery = tokens.filterNot { it in ignoredWords }.joinToString(" ")
+        return withContact(recipientQuery) { matched ->
+            val request = mobileMoney.buildTransferRequest(
+                recipientName = matched.displayName,
+                phoneNumber = matched.phoneNumber,
+                amountFcfa = amount,
+                forcedOperator = forcedOperator
+            )
+            val label = "${request.operator.label}: ${request.amountFcfa} FCFA " +
+                "to ${request.recipientName}"
+            mobileMoney.launchUssd(ussdCode = request.ussdCode, description = label)
+        }
+    }
+
+    private fun openMobileMoneyMenu(rawQuery: String): ActionResult {
+        val clean = normalizeText(rawQuery)
+        val isBalance =
+            "balance" in clean || "solde" in clean || "credit" in clean || "ceede" in clean
+        val isOrange = "orange" in clean || "om" in clean
+        val ussd = when {
+            isOrange && isBalance -> "#123#"
+            isBalance -> "*155#"
+            isOrange -> "#150#"
+            else -> "*126#"
+        }
+        return mobileMoney.launchUssd(ussd, "Opening Mobile Money")
     }
 
     private fun openApp(name: String): ActionResult {
@@ -80,7 +127,7 @@ class ActionExecutor(private val context: Context) {
     private fun searchWeb(query: String): ActionResult {
         if (query.isBlank()) return ActionResult(false, "What should I search for?")
 
-        val uri = Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))
+        val uri = ("https://google.com" + Uri.encode(query)).toUri()
         val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             context.startActivity(intent)
@@ -91,34 +138,41 @@ class ActionExecutor(private val context: Context) {
         }
     }
 
-    private fun callContact(name: String): ActionResult = withNumber(name) { number ->
-        ActionResult(true, CallManager.openDialer(context, number))
+    private fun callContact(name: String): ActionResult = withContact(name) { matched ->
+        ActionResult(true, CallManager.openDialer(context, matched.phoneNumber))
     }
 
-    private fun chatWithContact(name: String): ActionResult = withNumber(name) { number ->
-        val message = WhatsAppManager.openWhatsApp(context, number)
+    private fun chatWithContact(name: String): ActionResult = withContact(name) { matched ->
+        val message = WhatsAppManager.openWhatsApp(context, matched.phoneNumber)
         ActionResult(message.startsWith("Opening"), message)
     }
 
-    private fun textContact(name: String): ActionResult =
-        if (name.isBlank()) openMessages("") else withNumber(name, ::openMessages)
+    private fun textContact(name: String): ActionResult = if (name.isBlank()) {
+        openMessages("")
+    } else {
+        withContact(name) { openMessages(it.phoneNumber) }
+    }
 
     private fun openMessages(number: String): ActionResult {
         val clean = number.filter { it.isDigit() || it == '+' }
-        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$clean"))
+        val intent = Intent(Intent.ACTION_SENDTO, "smsto:$clean".toUri())
         return context.startScreen(intent, "Opening messages.")
     }
 
-    /** Finds the number of the contact, then does the action. Explains what is missing. */
-    private fun withNumber(name: String, action: (String) -> ActionResult): ActionResult = when {
-        name.isBlank() -> ActionResult(false, "Who? Please say a name.")
+    /** Finds the contact, then runs the action. Explains what is missing. */
+    private fun withContact(name: String, action: (MatchedContact) -> ActionResult): ActionResult =
+        when {
+            name.isBlank() -> ActionResult(false, "Who? Please say a name.")
 
-        !contacts.hasPermission() ->
-            ActionResult(false, "I need the contacts permission. Please allow it and try again.")
+            !contacts.hasPermission() ->
+                ActionResult(
+                    false,
+                    "I need the contacts permission. Please allow it and try again."
+                )
 
-        else -> contacts.findNumber(name)?.let(action)
-            ?: ActionResult(false, "I could not find a contact called $name.")
-    }
+            else -> contacts.findContact(name)?.let(action)
+                ?: ActionResult(false, "I could not find a contact called $name.")
+        }
 
     private fun changeBrightness(step: Int): ActionResult {
         if (!brightness.hasPermission()) {

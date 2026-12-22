@@ -6,6 +6,8 @@ enum class CommandType {
     SEARCH_WEB,
     CALL_CONTACT,
     WHATSAPP_CHAT,
+    SEND_MONEY,
+    MOBILE_MONEY,
     BRIGHTNESS_UP,
     BRIGHTNESS_DOWN,
     VOLUME_UP,

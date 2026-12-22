@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +55,6 @@ import com.example.afriassist.ui.theme.RelayYesGreen
 private val cardShape = RoundedCornerShape(20.dp)
 private val buttonShape = RoundedCornerShape(16.dp)
 
-/** Home screen in the Relay style: top bar, settings, request, microphone, answer or confirmation. */
 @Composable
 fun HomeScreen(
     isDarkTheme: Boolean,
@@ -62,12 +62,17 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val speaker = remember { VoiceFeedbackSpeaker(context) }
+    DisposableEffect(Unit) { onDispose { speaker.shutdown() } }
+
     val state = remember {
         HomeState(
             parser = CommandParser(),
             executor = ActionExecutor(context),
             store = LanguageStore(context),
-            themeStore = ThemeStore(context)
+            themeStore = ThemeStore(context),
+            securityStore = VoiceSecurityStore(context),
+            speaker = speaker
         )
     }
     val text = uiTextFor(state.language)
@@ -82,26 +87,64 @@ fun HomeScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        TopBar(
-            title = text.title,
-            code = state.language.code,
-            onLanguageClick = { showLanguages = true },
-            onSettingsClick = { showSettings = true }
-        )
-        if (confirmation == null) HomePanel(state, text) else ConfirmationPanel(confirmation, text)
+        TopBar(text.title, state.language.code, { showLanguages = true }, { showSettings = true })
+        when {
+            state.lockedCommand != null -> VoiceLockPanel(state)
+            confirmation != null -> ConfirmationPanel(confirmation, text)
+            else -> HomePanel(state, text)
+        }
     }
+    HomeDialogs(
+        state = state,
+        text = text,
+        isDarkTheme = isDarkTheme,
+        onDarkThemeChange = onDarkThemeChange,
+        showSettings = showSettings,
+        onDismissSettings = { showSettings = false },
+        showLanguages = showLanguages,
+        onOpenLanguages = { showLanguages = true },
+        onDismissLanguages = { showLanguages = false }
+    )
+}
+
+@Composable
+private fun HomeDialogs(
+    state: HomeState,
+    text: UiText,
+    isDarkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
+    showSettings: Boolean,
+    onDismissSettings: () -> Unit,
+    showLanguages: Boolean,
+    onOpenLanguages: () -> Unit,
+    onDismissLanguages: () -> Unit
+) {
     if (showSettings) {
         SettingsDialog(
             isDarkTheme = isDarkTheme,
             onDarkThemeChange = onDarkThemeChange,
             confirmBeforeActions = state.confirmRequired,
             onConfirmBeforeActionsChange = state::setConfirmBeforeActions,
+            spokenFeedback = state.spokenFeedbackEnabled,
+            onSpokenFeedbackChange = { state.spokenFeedbackEnabled = it },
+            voiceLockEnabled = state.voiceLockEnabled,
+            ownerEnrolled = state.ownerEnrolled,
+            onEnrollOwnerVoice = { phrase ->
+                state.securityStore?.enrollOwner(phrase)
+                state.ownerEnrolled = state.securityStore?.isOwnerEnrolled() ?: false
+                state.voiceLockEnabled = state.securityStore?.isVoiceLockEnabled() ?: false
+                state.say("Owner voice profile enrolled for Mobile Money security.")
+            },
+            onToggleVoiceLock = { enabled ->
+                state.securityStore?.setVoiceLockEnabled(enabled)
+                state.voiceLockEnabled = enabled
+            },
             currentLanguageLabel = state.language.label,
             onOpenLanguagePicker = {
-                showSettings = false
-                showLanguages = true
+                onDismissSettings()
+                onOpenLanguages()
             },
-            onDismiss = { showSettings = false }
+            onDismiss = onDismissSettings
         )
     }
     if (showLanguages) {
@@ -110,9 +153,9 @@ fun HomeScreen(
             title = text.languageTitle,
             onSelect = { chosen ->
                 state.chooseLanguage(chosen)
-                showLanguages = false
+                onDismissLanguages()
             },
-            onDismiss = { showLanguages = false }
+            onDismiss = onDismissLanguages
         )
     }
 }
@@ -130,7 +173,7 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = title,
+            title,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -138,11 +181,27 @@ private fun TopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LanguagePill(code = code, onClick = onLanguageClick)
-            IconButton(
-                onClick = onSettingsClick,
-                modifier = Modifier.size(48.dp)
+            Surface(
+                modifier = Modifier
+                    .height(48.dp)
+                    .clickable(onClick = onLanguageClick),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = code,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            IconButton(onClick = onSettingsClick, modifier = Modifier.size(48.dp)) {
                 Icon(
                     painter = painterResource(R.drawable.ic_open_app),
                     contentDescription = "Settings",
@@ -155,34 +214,10 @@ private fun TopBar(
 }
 
 @Composable
-private fun LanguagePill(code: String, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .height(48.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = code,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
 private fun HomePanel(state: HomeState, text: UiText) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
-            text = text.headline,
+            text.headline,
             style = MaterialTheme.typography.displayLarge,
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -198,7 +233,7 @@ private fun HomePanel(state: HomeState, text: UiText) {
         )
         PrimaryButton(label = text.send, onClick = state::send)
         SpeakCard(text) {
-            // TODO(Dev 3): Launch speech recognizer and pass result to state
+// TODO(Dev 3): Pass transcribed speech to state.input / state.unlockAndRun
             state.say(text.voiceHint)
         }
         AnswerCard(title = text.answerTitle, answer = state.answer ?: text.startHint)
@@ -251,12 +286,12 @@ private fun SpeakCard(text: UiText, onClick: () -> Unit) {
             }
             Column {
                 Text(
-                    text = text.speakTitle,
+                    text.speakTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = text.speakHint,
+                    text.speakHint,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -284,13 +319,13 @@ private fun AnswerCard(title: String, answer: String) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = title,
+                title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = answer,
+                answer,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -302,7 +337,7 @@ private fun AnswerCard(title: String, answer: String) {
 private fun ConfirmationPanel(confirmation: ConfirmUi, text: UiText) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
-            text = confirmation.title,
+            confirmation.title,
             style = MaterialTheme.typography.displayLarge,
             color = MaterialTheme.colorScheme.onBackground
         )

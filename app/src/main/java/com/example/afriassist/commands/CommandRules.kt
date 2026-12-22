@@ -72,6 +72,25 @@ internal val firstArgumentRules = listOf(
     )
 )
 
+// Tried before contactRules: Mobile Money transfers ("send money 3000 to mum", "momo 3000 mum").
+internal val moneyRules = listOf(
+    ArgumentRule(
+        type = CommandType.SEND_MONEY,
+        prefixes = listOf(
+            "send money",
+            "transfer money",
+            "momo",
+            "orange money",
+            "envoie de l argent",
+            "envoyer de l argent",
+            "transfere",
+            "transferer",
+            "neldu"
+        ),
+        keepArticles = true
+    )
+)
+
 // Tried after the fixed phrases: calling and texting a person.
 internal val contactRules = listOf(
     ArgumentRule(
@@ -110,6 +129,28 @@ internal val openRules = listOf(
 // The order matters: the first rule that matches wins.
 // Fulfulde phrases are added to the third list of each rule when the native speakers send them.
 internal val simpleRules = listOf(
+    SimpleRule(
+        CommandType.MOBILE_MONEY,
+        english = listOf(
+            "Open MoMo",
+            "Open Mobile Money",
+            "Open Orange Money",
+            "Check balance",
+            "Check airtime",
+            "Check MoMo balance"
+        ),
+        french = listOf(
+            "Ouvre MoMo",
+            "Ouvre Mobile Money",
+            "Ouvre Orange Money",
+            "Vérifie le solde",
+            "Mon solde",
+            "Solde MTN",
+            "Solde Orange"
+        ),
+        fulfulde = listOf("Ndaar ceede", "Mabit MoMo"),
+        keepText = true
+    ),
     SimpleRule(
         CommandType.PAUSE_MUSIC,
         english = listOf(

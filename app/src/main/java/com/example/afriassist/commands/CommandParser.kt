@@ -6,23 +6,33 @@ package com.example.afriassist.commands
  */
 class CommandParser {
 
-    // Polite or speed words that do not change the meaning ("appelle vite maman").
+    // Polite or speed words across English, French, Pidgin, and Fulfulde.
     private val fillerPhrases = listOf(
         "s il te plait", "s il vous plait", "peux tu", "pouvez vous", "can you", "could you",
         "right now", "tout de suite", "please", "quickly", "maintenant", "now", "vite", "stp",
-        "svp"
+        "svp", "abeg", "useni", "tino"
     )
 
     fun parse(sentence: String): Command {
         val text = removeFillers(normalizeText(sentence))
         if (text.isEmpty()) return Command(CommandType.UNKNOWN)
 
-        return matchArgument(text, firstArgumentRules)
+        return matchAmountTransfer(text)
+            ?: matchArgument(text, firstArgumentRules)
             ?: matchPhrase(text)
+            ?: matchArgument(text, moneyRules)
             ?: matchArgument(text, contactRules)
             ?: matchAxis(text)
             ?: matchArgument(text, openRules)
             ?: Command(CommandType.UNKNOWN, text)
+    }
+
+    private fun matchAmountTransfer(text: String): Command? {
+        val prefixes = listOf("send ", "transfer ", "envoie ", "envoyer ")
+        val matched = prefixes.firstOrNull { text.startsWith(it) } ?: return null
+        val rest = text.removePrefix(matched).trim()
+        val firstWord = rest.substringBefore(" ")
+        return if (firstWord.toIntOrNull() != null) Command(CommandType.SEND_MONEY, rest) else null
     }
 
     private fun matchArgument(text: String, rules: List<ArgumentRule>): Command? =

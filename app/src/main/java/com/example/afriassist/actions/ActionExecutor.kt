@@ -61,6 +61,13 @@ class ActionExecutor(private val context: Context) {
         val tokens = normalizeText(rawArgument).split(" ").filter { it.isNotBlank() }
         val amount = tokens.firstNotNullOfOrNull { it.toIntOrNull() }
             ?: return ActionResult(false, "Please include an amount. Example: send 3000 to mum.")
+        if (!MobileMoneyManager.isValidTransferAmount(amount)) {
+            return ActionResult(
+                false,
+                "Enter an amount between ${MobileMoneyManager.MIN_TRANSFER_AMOUNT} and " +
+                    "${MobileMoneyManager.MAX_TRANSFER_AMOUNT} FCFA."
+            )
+        }
         val forcedOperator = when {
             "orange" in tokens || "om" in tokens -> CameroonOperator.ORANGE
             "mtn" in tokens || "momo" in tokens -> CameroonOperator.MTN
@@ -72,6 +79,12 @@ class ActionExecutor(private val context: Context) {
         )
         val recipientQuery = tokens.filterNot { it in ignoredWords }.joinToString(" ")
         return withContact(recipientQuery) { matched ->
+            if (!MobileMoneyManager.isValidCameroonNumber(matched.phoneNumber)) {
+                return@withContact ActionResult(
+                    false,
+                    "${matched.displayName}'s phone number is not a valid 9-digit Cameroon mobile number."
+                )
+            }
             val request = mobileMoney.buildTransferRequest(
                 recipientName = matched.displayName,
                 phoneNumber = matched.phoneNumber,

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.afriassist.actions.ActionExecutor
+import com.example.afriassist.actions.MobileMoneyManager
 import com.example.afriassist.commands.Command
 import com.example.afriassist.commands.CommandParser
 import com.example.afriassist.commands.CommandSuggester
@@ -116,7 +117,20 @@ class HomeState(
     }
 
     private fun proceedAfterSecurity(command: Command) {
-        if (confirmRequired && command.type in needsConfirmation) {
+        if (command.type == CommandType.SEND_MONEY) {
+            val amount = command.argument
+                .split(Regex("\\s+"))
+                .firstNotNullOfOrNull { it.toIntOrNull() }
+            if (amount == null || !MobileMoneyManager.isValidTransferAmount(amount)) {
+                say(
+                    "Enter an amount between ${MobileMoneyManager.MIN_TRANSFER_AMOUNT} and " +
+                        "${MobileMoneyManager.MAX_TRANSFER_AMOUNT} FCFA."
+                )
+                return
+            }
+        }
+        val confirmationRequired = confirmRequired || command.type in financialCommands
+        if (confirmationRequired && command.type in needsConfirmation) {
             pending = command
             say("Confirm ${command.argument.ifBlank { command.type.name }}? Tap Yes or No.")
         } else {

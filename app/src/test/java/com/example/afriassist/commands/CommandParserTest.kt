@@ -83,6 +83,13 @@ class CommandParserTest {
     }
 
     @Test
+    fun rejectsMalformedTransferAmounts() {
+        assertEquals(CommandType.UNKNOWN, parser.parse("send -3000 to mum").type)
+        assertEquals(CommandType.UNKNOWN, parser.parse("send 3000.50 to mum").type)
+        assertEquals(CommandType.SEND_MONEY, parser.parse("send 3000 to mum").type)
+    }
+
+    @Test
     fun keepsFulfuldeLetters() {
         assertEquals("ɓe ɗum", normalizeText("Ɓe, ɗum!"))
     }

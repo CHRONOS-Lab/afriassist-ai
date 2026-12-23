@@ -34,6 +34,23 @@ internal fun confirmationOf(state: HomeState, text: UiText): ConfirmUi? {
 }
 
 private fun questionFor(command: Command, text: UiText): String {
+    if (command.type == CommandType.SEND_MONEY) {
+        val tokens = command.argument.trim().split(Regex("\\s+"))
+        val amount = tokens.firstOrNull { it.toIntOrNull() != null }
+        val ignoredWords = setOf(
+            "send", "money", "transfer", "to", "for", "a", "au", "aux", "on", "via", "par",
+            "with", "avec", "mtn", "momo", "orange", "om", "fcfa", "cfa", "francs"
+        )
+        val recipient = tokens
+            .filterNot { it in ignoredWords || it.toIntOrNull() != null }
+            .joinToString(" ")
+            .replaceFirstChar { it.uppercase() }
+        val amountText = amount?.let { "$it FCFA" } ?: "the requested amount"
+        val recipientText = recipient.ifBlank { "the selected contact" }
+        return "Send $amountText to $recipientText? " +
+            "The phone dialer will open and you will enter your PIN."
+    }
+
     val name = command.argument.replaceFirstChar { it.uppercase() }
     val template = if (command.type == CommandType.CALL_CONTACT) text.askCall else text.askChat
     return template.replace("%s", name)

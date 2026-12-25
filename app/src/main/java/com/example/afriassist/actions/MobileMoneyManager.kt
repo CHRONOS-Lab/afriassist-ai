@@ -84,9 +84,7 @@ class MobileMoneyManager(private val context: Context) {
         )
     }
 
-    fun normalizeCameroonNumber(raw: String): String {
-        return normalizeCameroonNumberDigits(raw)
-    }
+    fun normalizeCameroonNumber(raw: String): String = normalizeCameroonNumberDigits(raw)
 
     fun isValidCameroonNumber(phoneNumber: String): Boolean {
         val localNumber = normalizeCameroonNumber(phoneNumber)

@@ -60,40 +60,19 @@ class ActionExecutor(private val context: Context) {
     private fun sendMoney(rawArgument: String): ActionResult {
         val tokens = normalizeText(rawArgument).split(" ").filter { it.isNotBlank() }
         val amount = tokens.firstNotNullOfOrNull { it.toIntOrNull() }
-            ?: return ActionResult(false, "Please include an amount. Example: send 3000 to mum.")
-        if (!MobileMoneyManager.isValidTransferAmount(amount)) {
-            return ActionResult(
+        return when {
+            amount == null -> ActionResult(
+                false,
+                "Please include an amount. Example: send 3000 to mum."
+            )
+
+            !MobileMoneyManager.isValidTransferAmount(amount) -> ActionResult(
                 false,
                 "Enter an amount between ${MobileMoneyManager.MIN_TRANSFER_AMOUNT} and " +
                     "${MobileMoneyManager.MAX_TRANSFER_AMOUNT} FCFA."
             )
-        }
-        val forcedOperator = when {
-            "orange" in tokens || "om" in tokens -> CameroonOperator.ORANGE
-            "mtn" in tokens || "momo" in tokens -> CameroonOperator.MTN
-            else -> null
-        }
-        val ignoredWords = setOf(
-            amount.toString(), "fcfa", "cfa", "francs", "to", "for", "a", "au", "aux", "haa",
-            "on", "via", "par", "with", "avec", "mtn", "momo", "orange", "om", "money"
-        )
-        val recipientQuery = tokens.filterNot { it in ignoredWords }.joinToString(" ")
-        return withContact(recipientQuery) { matched ->
-            if (!MobileMoneyManager.isValidCameroonNumber(matched.phoneNumber)) {
-                return@withContact ActionResult(
-                    false,
-                    "${matched.displayName}'s phone number is not a valid 9-digit Cameroon mobile number."
-                )
-            }
-            val request = mobileMoney.buildTransferRequest(
-                recipientName = matched.displayName,
-                phoneNumber = matched.phoneNumber,
-                amountFcfa = amount,
-                forcedOperator = forcedOperator
-            )
-            val label = "${request.operator.label}: ${request.amountFcfa} FCFA " +
-                "to ${request.recipientName}"
-            mobileMoney.launchUssd(ussdCode = request.ussdCode, description = label)
+
+            else -> executeValidatedTransfer(tokens, amount, contacts, mobileMoney)
         }
     }
 
@@ -197,6 +176,52 @@ class ActionExecutor(private val context: Context) {
             ActionResult(true, "Brightness at $target%.")
         } else {
             ActionResult(false, "I could not change the brightness.")
+        }
+    }
+}
+
+private fun executeValidatedTransfer(
+    tokens: List<String>,
+    amount: Int,
+    contacts: ContactFinder,
+    mobileMoney: MobileMoneyManager
+): ActionResult {
+    val forcedOperator = when {
+        "orange" in tokens || "om" in tokens -> CameroonOperator.ORANGE
+        "mtn" in tokens || "momo" in tokens -> CameroonOperator.MTN
+        else -> null
+    }
+    val ignoredWords = setOf(
+        amount.toString(), "fcfa", "cfa", "francs", "to", "for", "a", "au", "aux", "haa",
+        "on", "via", "par", "with", "avec", "mtn", "momo", "orange", "om", "money"
+    )
+    val recipientQuery = tokens.filterNot { it in ignoredWords }.joinToString(" ")
+    val matched = contacts.findContact(recipientQuery)
+    return when {
+        recipientQuery.isBlank() -> ActionResult(false, "Who? Please say a name.")
+
+        !contacts.hasPermission() -> ActionResult(
+            false,
+            "I need the contacts permission. Please allow it and try again."
+        )
+
+        matched == null -> ActionResult(false, "I could not find a contact called $recipientQuery.")
+
+        !MobileMoneyManager.isValidCameroonNumber(matched.phoneNumber) -> ActionResult(
+            false,
+            "${matched.displayName}'s phone number is not a valid 9-digit Cameroon mobile number."
+        )
+
+        else -> {
+            val request = mobileMoney.buildTransferRequest(
+                recipientName = matched.displayName,
+                phoneNumber = matched.phoneNumber,
+                amountFcfa = amount,
+                forcedOperator = forcedOperator
+            )
+            val label = "${request.operator.label}: ${request.amountFcfa} FCFA " +
+                "to ${request.recipientName}"
+            mobileMoney.launchUssd(ussdCode = request.ussdCode, description = label)
         }
     }
 }

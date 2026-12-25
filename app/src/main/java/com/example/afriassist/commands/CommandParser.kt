@@ -15,16 +15,21 @@ class CommandParser {
 
     fun parse(sentence: String): Command {
         val text = removeFillers(normalizeText(sentence))
-        if (text.isEmpty()) return Command(CommandType.UNKNOWN)
+        return when {
+            text.isEmpty() -> Command(CommandType.UNKNOWN)
 
-        return matchAmountTransfer(text)
-            ?: matchArgument(text, firstArgumentRules)
-            ?: matchPhrase(text)
-            ?: matchArgument(text, moneyRules)
-            ?: matchArgument(text, contactRules)
-            ?: matchAxis(text)
-            ?: matchArgument(text, openRules)
-            ?: Command(CommandType.UNKNOWN, text)
+            looksLikeTransfer(text) && hasMalformedAmount(sentence) ->
+                Command(CommandType.UNKNOWN, text)
+
+            else -> matchArgument(text, firstArgumentRules)
+                ?: matchPhrase(text)
+                ?: matchAmountTransfer(text)
+                ?: matchArgument(text, moneyRules)
+                ?: matchArgument(text, contactRules)
+                ?: matchAxis(text)
+                ?: matchArgument(text, openRules)
+                ?: Command(CommandType.UNKNOWN, text)
+        }
     }
 
     private fun matchAmountTransfer(text: String): Command? {
@@ -80,4 +85,18 @@ class CommandParser {
         }
         return padded.trim().replace(Regex(" +"), " ")
     }
+
+    private fun looksLikeTransfer(text: String): Boolean = text.startsWith("send ") ||
+        text.startsWith("transfer ") ||
+        text.startsWith("send money ") ||
+        text.startsWith("transfer money ") ||
+        text.startsWith("momo ") ||
+        text.startsWith("orange money ") ||
+        text.startsWith("envoie ") ||
+        text.startsWith("envoyer ") ||
+        text.startsWith("transfere ") ||
+        text.startsWith("transferer ")
+
+    private fun hasMalformedAmount(sentence: String): Boolean =
+        Regex("""-\d+|\d+[.,]\d+""").containsMatchIn(sentence)
 }

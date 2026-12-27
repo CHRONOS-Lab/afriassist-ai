@@ -11,18 +11,40 @@ import com.example.afriassist.WhatsAppManager
 import com.example.afriassist.commands.Command
 import com.example.afriassist.commands.CommandType
 import com.example.afriassist.commands.normalizeText
-import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 private const val LOG_TAG = "AfriAssist"
 private const val BRIGHTNESS_STEP = 20
 private const val MAX_PERCENT = 100
+private const val HEX_DIGITS = "0123456789ABCDEF"
 private const val HELP_TEXT =
     "You can say: open WhatsApp, search for pizza, call mother, send 3000 to mum, " +
         "open momo, what time is it, turn on the flashlight, volume up."
 
 internal fun buildGoogleSearchUrl(query: String): String =
-    "https://www.google.com/search?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
+    "https://www.google.com/search?q=" + encodeFormComponent(query)
+
+private fun encodeFormComponent(value: String): String = buildString {
+    value.toByteArray(StandardCharsets.UTF_8).forEach { byte ->
+        val code = byte.toInt() and 0xFF
+        when {
+            code in 'a'.code..'z'.code ||
+                code in 'A'.code..'Z'.code ||
+                code in '0'.code..'9'.code ||
+                code == '-'.code ||
+                code == '_'.code ||
+                code == '.'.code ||
+                code == '*'.code -> append(code.toChar())
+
+            code == ' '.code -> append('+')
+            else -> {
+                append('%')
+                append(HEX_DIGITS[code shr 4])
+                append(HEX_DIGITS[code and 0x0F])
+            }
+        }
+    }
+}
 
 /** The answer after a command: did it work, and what to tell the user. */
 data class ActionResult(val success: Boolean, val message: String)

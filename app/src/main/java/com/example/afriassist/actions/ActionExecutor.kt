@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets
 private const val LOG_TAG = "AfriAssist"
 private const val BRIGHTNESS_STEP = 20
 private const val MAX_PERCENT = 100
+private const val HEX_NIBBLE_SHIFT = 4
 private const val HEX_DIGITS = "0123456789ABCDEF"
 private const val HELP_TEXT =
     "You can say: open WhatsApp, search for pizza, call mother, send 3000 to mum, " +
@@ -37,9 +38,10 @@ private fun encodeFormComponent(value: String): String = buildString {
                 code == '*'.code -> append(code.toChar())
 
             code == ' '.code -> append('+')
+
             else -> {
                 append('%')
-                append(HEX_DIGITS[code shr 4])
+                append(HEX_DIGITS[code shr HEX_NIBBLE_SHIFT])
                 append(HEX_DIGITS[code and 0x0F])
             }
         }

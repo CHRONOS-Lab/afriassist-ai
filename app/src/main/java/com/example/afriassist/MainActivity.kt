@@ -17,8 +17,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelProvider
 import com.example.afriassist.actions.ContactFinder
 import com.example.afriassist.ui.HomeScreen
+import com.example.afriassist.ui.HomeViewModel
 import com.example.afriassist.ui.SplashScreen
 import com.example.afriassist.ui.ThemeStore
 import com.example.afriassist.ui.theme.AfriAssistTheme
@@ -33,6 +35,7 @@ class MainActivity : ComponentActivity() {
             askForContacts.launch(Manifest.permission.READ_CONTACTS)
         }
         val themeStore = ThemeStore(this)
+        val homeState = ViewModelProvider(this)[HomeViewModel::class.java].state
         setContent {
             var isDarkTheme by remember { mutableStateOf(themeStore.isDarkTheme()) }
             var showSplash by remember { mutableStateOf(true) }
@@ -52,6 +55,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                         HomeScreen(
+                            state = homeState,
                             isDarkTheme = isDarkTheme,
                             onDarkThemeChange = { enabled ->
                                 isDarkTheme = enabled

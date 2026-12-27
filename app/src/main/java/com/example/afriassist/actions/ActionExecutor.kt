@@ -3,7 +3,6 @@ package com.example.afriassist.actions
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.util.Log
 import androidx.core.net.toUri
 import com.example.afriassist.BrightnessManager
@@ -12,6 +11,8 @@ import com.example.afriassist.WhatsAppManager
 import com.example.afriassist.commands.Command
 import com.example.afriassist.commands.CommandType
 import com.example.afriassist.commands.normalizeText
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 private const val LOG_TAG = "AfriAssist"
 private const val BRIGHTNESS_STEP = 20
@@ -19,6 +20,9 @@ private const val MAX_PERCENT = 100
 private const val HELP_TEXT =
     "You can say: open WhatsApp, search for pizza, call mother, send 3000 to mum, " +
         "open momo, what time is it, turn on the flashlight, volume up."
+
+internal fun buildGoogleSearchUrl(query: String): String =
+    "https://www.google.com/search?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
 
 /** The answer after a command: did it work, and what to tell the user. */
 data class ActionResult(val success: Boolean, val message: String)
@@ -61,16 +65,15 @@ class ActionExecutor(private val context: Context) {
         val tokens = normalizeText(rawArgument).split(" ").filter { it.isNotBlank() }
         val amount = tokens.firstNotNullOfOrNull { it.toIntOrNull() }
         return when {
-            amount == null -> ActionResult(
-                false,
-                "Please include an amount. Example: send 3000 to mum."
-            )
+            amount == null ->
+                ActionResult(false, "Please include an amount. Example: send 3000 to mum.")
 
-            !MobileMoneyManager.isValidTransferAmount(amount) -> ActionResult(
-                false,
-                "Enter an amount between ${MobileMoneyManager.MIN_TRANSFER_AMOUNT} and " +
-                    "${MobileMoneyManager.MAX_TRANSFER_AMOUNT} FCFA."
-            )
+            !MobileMoneyManager.isValidTransferAmount(amount) ->
+                ActionResult(
+                    false,
+                    "Enter an amount between ${MobileMoneyManager.MIN_TRANSFER_AMOUNT} and " +
+                        "${MobileMoneyManager.MAX_TRANSFER_AMOUNT} FCFA."
+                )
 
             else -> executeValidatedTransfer(tokens, amount, contacts, mobileMoney)
         }
@@ -119,7 +122,7 @@ class ActionExecutor(private val context: Context) {
     private fun searchWeb(query: String): ActionResult {
         if (query.isBlank()) return ActionResult(false, "What should I search for?")
 
-        val uri = ("https://google.com" + Uri.encode(query)).toUri()
+        val uri = buildGoogleSearchUrl(query).toUri()
         val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             context.startActivity(intent)

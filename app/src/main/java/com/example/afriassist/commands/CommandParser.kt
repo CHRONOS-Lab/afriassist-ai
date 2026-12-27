@@ -21,14 +21,15 @@ class CommandParser {
             looksLikeTransfer(text) && hasMalformedAmount(sentence) ->
                 Command(CommandType.UNKNOWN, text)
 
-            else -> matchArgument(text, firstArgumentRules)
-                ?: matchPhrase(text)
-                ?: matchAmountTransfer(text)
-                ?: matchArgument(text, moneyRules)
-                ?: matchArgument(text, contactRules)
-                ?: matchAxis(text)
-                ?: matchArgument(text, openRules)
-                ?: Command(CommandType.UNKNOWN, text)
+            else ->
+                matchAmountTransfer(text)
+                    ?: matchArgument(text, firstArgumentRules)
+                    ?: matchPhrase(text)
+                    ?: matchArgument(text, moneyRules)
+                    ?: matchArgument(text, contactRules)
+                    ?: matchAxis(text)
+                    ?: matchArgument(text, openRules)
+                    ?: Command(CommandType.UNKNOWN, text)
         }
     }
 

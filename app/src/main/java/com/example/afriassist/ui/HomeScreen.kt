@@ -33,7 +33,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,14 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.afriassist.R
-import com.example.afriassist.actions.ActionExecutor
-import com.example.afriassist.commands.CommandParser
 import com.example.afriassist.ui.theme.RelayNoRed
 import com.example.afriassist.ui.theme.RelayYesGreen
 
@@ -57,24 +53,11 @@ private val buttonShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun HomeScreen(
+    state: HomeState,
     isDarkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val speaker = remember { VoiceFeedbackSpeaker(context) }
-    DisposableEffect(Unit) { onDispose { speaker.shutdown() } }
-
-    val state = remember {
-        HomeState(
-            parser = CommandParser(),
-            executor = ActionExecutor(context),
-            store = LanguageStore(context),
-            themeStore = ThemeStore(context),
-            securityStore = VoiceSecurityStore(context),
-            speaker = speaker
-        )
-    }
     val text = uiTextFor(state.language)
     val confirmation = confirmationOf(state, text)
     var showLanguages by remember { mutableStateOf(false) }

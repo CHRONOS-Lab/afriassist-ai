@@ -17,6 +17,7 @@ class CommandParser {
         val text = removeFillers(normalizeText(sentence))
         return when {
             text.isEmpty() -> Command(CommandType.UNKNOWN)
+
             looksLikeTransfer(text) && hasMalformedAmount(sentence) ->
                 Command(CommandType.UNKNOWN, text)
 
